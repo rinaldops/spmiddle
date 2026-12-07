@@ -990,7 +990,7 @@ Testes reais deverão:
 - confirmar a limpeza;
 - não alterar páginas ou conteúdos fora do escopo.
 
-Qualquer inspeção ou automação de navegador deverá seguir o FIORI-AUTO e as
+Qualquer inspeção ou automação de navegador deverá seguir `web-devs/docs/DIRETRIZ-NAVEGADOR-ORCA.md` e as
 diretrizes do workspace.
 
 ---

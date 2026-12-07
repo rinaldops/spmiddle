@@ -26,7 +26,7 @@ Estas regras são parte do contrato do projeto (não são “dicas”). Elas dev
 - **ETag obrigatório em escritas relevantes:** `update`/`delete` requerem ETag exata (sem `If-Match: *` por default).
 - **Provisionamento fora do startup:** provisioning só em fluxo administrativo confirmado (`inspect → plano → confirmação → apply → verify`).
 - **Publicação imutável:** releases independentes no SharePoint devem ir para pastas versionadas e imutáveis (`SiteAssets/spmiddle/releases/<versão>/`), sem overwrite.
-- **Testes locais sem tenant real:** a suíte usa transporte simulado; automação/inspeção em navegador corporativo segue a diretriz do workspace (FIORI-AUTO).
+- **Testes locais sem tenant real:** a suíte usa transporte simulado; automação/inspeção em navegador segue `web-devs/docs/DIRETRIZ-NAVEGADOR-ORCA.md` (navegador do Orca primeiro; FIORI-AUTO para validação independente).
 
 ## Documentação canônica
 
