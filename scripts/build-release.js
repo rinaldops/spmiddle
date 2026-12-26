@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const metadata = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 const destination = path.join(root, "dist", metadata.version);
-const packages = ["data-core", "sharepoint-files", "sharepoint-provisioning",
+const packages = ["data-core", "sharepoint-batch", "sharepoint-files", "sharepoint-permissions", "sharepoint-provisioning",
   "sharepoint-rest-browser", "sharepoint-rich-text", "sharepoint-schema"];
 const files = ["README.md", "LICENSE", "SECURITY.md", "package.json",
   "host-adapters/modern-script-editor/layout.js",

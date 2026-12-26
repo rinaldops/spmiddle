@@ -11,13 +11,14 @@ const DEFAULT_READ_ACCEPT = "application/json;odata=minimalmetadata";
 const METHODS = new Set(["GET", "POST", "MERGE", "DELETE"]);
 
 export class SharePointRestError extends Error {
-  constructor(code, message, { status, path, retryAfterMs, cause } = {}) {
+  constructor(code, message, { status, path, retryAfterMs, serverMessage, cause } = {}) {
     super(message, { cause });
     this.name = "SharePointRestError";
     this.code = code;
     if (status !== undefined) this.status = status;
     if (path !== undefined) this.path = path;
     if (retryAfterMs !== undefined) this.retryAfterMs = retryAfterMs;
+    if (serverMessage !== undefined) this.serverMessage = serverMessage;
   }
 }
 
@@ -33,9 +34,25 @@ function webPath(webUrl) {
   return value;
 }
 
+// Checked on the raw text, before new URL() can silently resolve dot segments.
+function assertSafePath(value) {
+  const unsafe = () => new TypeError("path contém traversal, fragmento ou caracteres inválidos.");
+  if (/[#\u0000-\u001f\u007f]/.test(value)) throw unsafe();
+  let decoded = value.split("?", 1)[0];
+  try { decodeURIComponent(decoded); } catch { throw unsafe(); }
+  let previous;
+  do {
+    previous = decoded;
+    decoded = decoded.replace(/%([\da-f]{2})/gi, (_match, hex) => String.fromCharCode(parseInt(hex, 16)));
+  } while (decoded !== previous);
+  // Quoted-literal edges ('..') delimit segments too.
+  if (/[\\\u0000-\u001f\u007f]/.test(decoded) || decoded.split(/\/|[(=]'|'[),]/).some((part) => part === "." || part === "..")) throw unsafe();
+}
+
 function apiPath(webUrl, path) {
   if (typeof path !== "string" || !path.trim()) throw new TypeError("path deve ser um texto não vazio.");
   let value = path.trim();
+  assertSafePath(value);
   if (/^https?:\/\//i.test(value)) {
     const absolute = new URL(value);
     if (absolute.origin !== "null" && absolute.origin !== globalThis.location?.origin) {
@@ -45,7 +62,10 @@ function apiPath(webUrl, path) {
   }
   if (value.startsWith("/_api/")) value = `${webUrl}${value}`;
   const prefix = `${webUrl}/_api/`;
-  if (!value.startsWith(prefix)) throw new TypeError("path deve apontar para a API REST do site atual.");
+  const base = "https://spmiddle.invalid";
+  if (!value.startsWith(prefix) || !new URL(value, base).href.startsWith(new URL(prefix, base).href)) {
+    throw new TypeError("path deve apontar para a API REST do site atual.");
+  }
   return value;
 }
 
@@ -125,14 +145,23 @@ async function responseBody(response, responseType, maxResponseBytes) {
   catch (cause) { throw new SharePointRestError("invalid-response", "O SharePoint retornou uma resposta JSON inválida.", { cause }); }
 }
 
-function responseError(response, path, retryAfterMs) {
+async function serverMessageOf(response) {
+  try {
+    const data = JSON.parse(await response.text());
+    const error = data?.["odata.error"] ?? data?.error;
+    const message = error?.message?.value ?? error?.message;
+    return typeof message === "string" ? message.slice(0, 500) : undefined;
+  } catch { return undefined; }
+}
+
+function responseError(response, path, retryAfterMs, serverMessage) {
   let code = "request-failed";
   if (response.status === 401 || response.status === 403) code = "access-denied";
   else if (response.status === 404) code = "not-found";
   else if (response.status === 412) code = "concurrency-conflict";
   else if (response.status === 429 || response.status === 503) code = "throttled";
   return new SharePointRestError(code, `A operação REST falhou (HTTP ${response.status}).`, {
-    status: response.status, path, retryAfterMs: retryAfterMs ?? undefined
+    status: response.status, path, retryAfterMs: retryAfterMs ?? undefined, serverMessage
   });
 }
 
@@ -164,7 +193,7 @@ export function createSharePointRestClient({
       const delay = retryAfter(response, nowImpl);
       const canRetry = retryGet && (response.status === 429 || response.status === 503) && attempt < maxRetries;
       if (!canRetry) {
-        if (!response.ok) throw responseError(response, url, delay);
+        if (!response.ok) throw responseError(response, url, delay, await serverMessageOf(response));
         return response;
       }
       await sleepImpl(delay ?? Math.min(1000 * (2 ** attempt), 30000));
@@ -214,7 +243,9 @@ export function createSharePointRestClient({
         requestHeaders["If-Match"] = etag.trim();
       }
     }
-    const options = { method: transportMethod, headers: requestHeaders };
+    // SharePoint may revalidate a cached GET as unchanged after a real change
+    // (observed: HasUniqueRoleAssignments), so rereads must bypass the HTTP cache.
+    const options = { method: transportMethod, headers: requestHeaders, cache: "no-store" };
     if (body !== undefined) options.body = body;
     if (signal !== undefined) options.signal = signal;
     const response = await fetchResponse(url, options, requestedMethod === "GET");
