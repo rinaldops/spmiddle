@@ -1,0 +1,14 @@
+{
+  "name": "spmiddle",
+  "version": "0.2.0",
+  "description": "Client-side JavaScript middleware for SharePoint data access",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:release": "node scripts/build-release.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

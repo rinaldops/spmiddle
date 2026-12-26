@@ -1,0 +1,31 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+tmp/
+local/
+*.log
+
+# Só o código genérico é publicado. O restante fica no computador, fora do Git.
+temp/
+logs/
+interno/
+privado/
+prompts/
+licoes-aprendidas/
+capturas/
+snapshots/
+historico-git/
+*.bundle
+*.bak
+/PLANO-*.md
+/HANDOVER-*.md
+
+# Testes e fixtures: podem reproduzir conteúdo real
+test/
+tests/
+*.test.js
+*.test.mjs
+/packages/sharepoint-testing/
