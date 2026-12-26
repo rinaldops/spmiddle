@@ -29,3 +29,21 @@ tests/
 *.test.js
 *.test.mjs
 /packages/sharepoint-testing/
+
+# Instrucoes de IA e configuracao de ferramentas: contem informacao corporativa
+AGENTS.md
+CLAUDE.md
+AI_CONTEXT.md
+GEMINI.md
+/.github/copilot-instructions.md
+.claude/
+.cursor/
+.mcp.json
+
+# Binarios de escritorio: podem conter dados reais
+*.xlsx
+*.xlsm
+*.xls
+*.docx
+*.pptx
+*.pdf
