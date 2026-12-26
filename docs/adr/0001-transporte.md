@@ -25,6 +25,9 @@ own.
   across all contexts, so the client always sends `POST` with
   `X-HTTP-Method: MERGE|DELETE` and `If-Match: <etag>` — the standard
   SharePoint/OData convention.
+- **No HTTP cache.** Every request is sent with `cache: "no-store"`. On a real
+  tenant the browser kept returning the old `HasUniqueRoleAssignments` after
+  inheritance was broken; rereads before a write must see the current state.
 - **Retry only for idempotent `GET`.** `fetchResponse` retries exclusively
   on `GET` requests that receive HTTP `429`/`503`, honoring `Retry-After`
   when present and falling back to capped exponential backoff otherwise.

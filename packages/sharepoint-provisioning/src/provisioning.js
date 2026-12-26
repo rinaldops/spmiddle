@@ -61,10 +61,19 @@ function missingFieldAction(root, field) {
     Required: field.required === true
   };
   if (isChoice) body.Choices = { results: field.choices };
-  return {
+  const action = {
     kind: "field", type: "create-field", target: field.internalName,
     method: "POST", path: `${root}/fields`, body
   };
+  // A lookup needs the target list GUID, which a schema never carries, so the
+  // generic payload would be incomplete.
+  if (String(field.type).toLowerCase() === "lookup") {
+    Object.assign(action, {
+      supported: false, reason: "lookup-requires-field-client",
+      caveat: "Crie o campo Lookup com createFieldClient().createField, informando o GUID da lista de origem."
+    });
+  }
+  return action;
 }
 
 function missingIndexAction(root, index) {
@@ -97,6 +106,9 @@ export function createProvisioningManager({ schema, transport, listClient, confi
   const title = listTitle.trim();
   const root = listRoot(transport, title);
 
+  // Title is built into every list, so it is never created.
+  const wanted = (schema.fields || []).filter((field) => field.internalName !== "Title");
+
   async function inspect() {
     let listResponse;
     try {
@@ -109,7 +121,7 @@ export function createProvisioningManager({ schema, transport, listClient, confi
         actions: [{ kind: "list", type: "create-list", target: title, method: "POST",
           path: `${transport.webUrl.replace(/\/+$/, "")}/_api/web/lists`,
           body: { __metadata: { type: "SP.List" }, Title: title, BaseTemplate: schema.template }},
-          ...(schema.fields || []).map((field) => missingFieldAction(root, field)),
+          ...wanted.map((field) => missingFieldAction(root, field)),
           ...(schema.indexes || []).map((index) => missingIndexAction(root, index))]
       };
     }
@@ -130,7 +142,7 @@ export function createProvisioningManager({ schema, transport, listClient, confi
     const fields = arrayFrom(fieldsResponse?.data);
     const byName = new Map(fields.map((field) => [fieldName(field), field]));
     const actions = [];
-    for (const field of schema.fields || []) if (!byName.has(field.internalName)) actions.push(missingFieldAction(root, field));
+    for (const field of wanted) if (!byName.has(field.internalName)) actions.push(missingFieldAction(root, field));
     for (const index of schema.indexes || []) if (!indexes.some((existing) => sameIndex(existing, index))) actions.push(missingIndexAction(root, index));
     return { list: { exists: true, title, metadata: list }, fields, indexes, actions };
   }
@@ -151,7 +163,7 @@ export function createProvisioningManager({ schema, transport, listClient, confi
     const results = [];
     for (const action of plan.actions) {
       if (action.supported === false) {
-        results.push({ action, status: "skipped", reason: "unsupported-rest-operation" });
+        results.push({ action, status: "skipped", reason: action.reason ?? "unsupported-rest-operation" });
         continue;
       }
       try {

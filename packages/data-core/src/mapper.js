@@ -40,6 +40,10 @@ function sourceMappings({ mapping, mappings, schema } = {}) {
 function clone(value) {
   if (value === null || typeof value !== "object") return value;
   if (Array.isArray(value)) return value.map(clone);
+  if (value instanceof Date) return new Date(value.getTime());
+  // Blob, ArrayBuffer, typed arrays and other non-plain objects keep their identity.
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== null && Object.getPrototypeOf(prototype) !== null) return value;
   const result = {};
   for (const [key, item] of Object.entries(value)) result[key] = clone(item);
   return result;

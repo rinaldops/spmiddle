@@ -57,4 +57,5 @@ npm run build:release
 ## Estado e histórico recente (resumo)
 
 - Baseline atual: fundação REST e de domínio dividida em pacotes especializados (outubro de 2026). Ver arquitetura e contratos em `docs/`.
+- Fonte `0.3.0` (não publicada, validada só offline): `createMoveCopyClient`, `sharepoint-permissions`, `createFieldClient` e `createListAdminClient` (ADRs 0005 a 0007) e, como opção explícita, `createBatchClient` para criar, alterar e excluir definitivamente itens em lote (ADR 0008).
 - Atualizações internas devem manter o container MSE vivo: ver [docs/ARQUITETURA.md](docs/ARQUITETURA.md) e o contrato local em [`examples/incremental-mse-host/`](examples/incremental-mse-host/).

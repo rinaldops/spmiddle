@@ -114,9 +114,14 @@ export function validateFileInput(input, options = {}) {
 }
 
 function quote(value) {
-  // SharePoint's REST function argument is a quoted literal; encode the name
-  // while retaining the slash semantics already validated by relativeName.
-  return encodeURIComponent(value).replace(/'/g, "%27");
+  // SharePoint's REST function argument is a quoted literal: OData doubles the
+  // apostrophe, then the name is percent-encoded.
+  return encodeURIComponent(value.replace(/'/g, "''")).replace(/'/g, "%27");
+}
+
+// Same literal rule for folder paths, keeping '/' and spaces readable.
+function quotePath(value) {
+  return value.replace(/%/g, "%25").replace(/#/g, "%23").replace(/'/g, "%27%27");
 }
 
 function requestOptions(options, defaults = {}) {
@@ -187,20 +192,20 @@ export function createSharePointFileClient({ transport, libraryPath, maxSize = D
       type: input.contentType,
       size: input.size
     }, config);
-    const root = `${site}/_api/web/GetFolderByServerRelativeUrl('${folder(input.folderPath)}')/Files`;
+    const root = `${site}/_api/web/GetFolderByServerRelativeUrl('${quotePath(folder(input.folderPath))}')/Files`;
     return request(`${root}/add(url='${quote(file.name)}',overwrite=${input.overwrite === true ? "true" : "false"})`, {
       method: "POST", body: file.content, headers: file.type ? { "Content-Type": file.type } : undefined
     });
   }
   async function listFiles(options = {}) {
     object(options, "options");
-    const root = `${site}/_api/web/GetFolderByServerRelativeUrl('${folder(options.folderPath)}')/Files`;
+    const root = `${site}/_api/web/GetFolderByServerRelativeUrl('${quotePath(folder(options.folderPath))}')/Files`;
     return request(`${root}${options.query ?? ""}`, { method: "GET", signal: options.signal });
   }
   async function downloadFile(input = {}) {
     object(input, "input");
     const fileName = relativeName(input.fileName, "fileName");
-    const path = `${site}/_api/web/GetFileByServerRelativeUrl('${folder(input.folderPath)}/${fileName}')/$value`;
+    const path = `${site}/_api/web/GetFileByServerRelativeUrl('${quotePath(`${folder(input.folderPath)}/${fileName}`)}')/$value`;
     const maxBytes = input.maxBytes;
     if (maxBytes !== undefined && (!Number.isSafeInteger(maxBytes) || maxBytes < 0)) throw new TypeError("maxBytes deve ser um inteiro não negativo.");
     const responseOptions = { method: "GET", responseType: "binary", signal: input.signal };
@@ -220,7 +225,7 @@ export function createSharePointFileClient({ transport, libraryPath, maxSize = D
   }
 
   function collectionPath(kind, options = {}) {
-    return `${site}/_api/web/GetFolderByServerRelativeUrl('${folder(options.folderPath)}')/${kind}`;
+    return `${site}/_api/web/GetFolderByServerRelativeUrl('${quotePath(folder(options.folderPath))}')/${kind}`;
   }
 
   async function listFolders(options = {}) {
@@ -248,7 +253,8 @@ export function createSharePointFileClient({ transport, libraryPath, maxSize = D
       throw new TypeError("nextLink deve permanecer na mesma origem e no site configurado.");
     }
     const expected = new URL(collection, siteUrl);
-    if (url.pathname !== expected.pathname) throw new TypeError("nextLink não pode mudar a coleção/pasta solicitada.");
+    // The server may return the literal with a different (equivalent) encoding.
+    if (decodeURI(url.pathname) !== decodeURI(expected.pathname)) throw new TypeError("nextLink não pode mudar a coleção/pasta solicitada.");
     return `${url.pathname}${url.search}`;
   }
 
